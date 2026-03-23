@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Demand Workflow (Auto Animated)</title>
+<style>
+  :root{
+    --bg0:#06070a;
+    --bg1:#0b0e13;
+    --text:#e9eef8;
+    --muted:#9aa6bd;
+    --card: rgba(0,0,0,.35);
+    --stroke: rgba(255,255,255,.10);
+    --accent:#f7d64a;
+    --ok:#38d87b;
+  }
+  html,body{height:100%; margin:0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    background:
+      radial-gradient(1200px 700px at 30% 70%, rgba(51,108,255,.18), transparent 60%),
+      radial-gradient(900px 550px at 75% 80%, rgba(255,136,55,.12), transparent 60%),
+      linear-gradient(180deg, var(--bg0), var(--bg1));
+    color:var(--text);
+  }
+  .wrap{max-width: 2000px; margin: 0 auto; padding: 18px 18px 24px;}
+  .topbar{display:flex; align-items:center; justify-content:flex-end; margin-bottom: 14px;}
+  
+  .controls{display:flex; gap:10px; align-items:center;}
+  .btn{
+    appearance:none; border:1px solid rgba(255,255,255,.10);
+    background: rgba(255,255,255,.04);
+    color: rgba(233,238,248,.85);
+    padding:10px 12px;
+    border-radius: 999px;
+    font-size:12.5px;
+    cursor:pointer;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    backdrop-filter: blur(10px);
+    user-select:none;
+  }
+  .btn:hover{border-color: rgba(247,214,74,.35); background: rgba(247,214,74,.08); color: rgba(247,214,74,.95);}
+  .btn:active{transform: translateY(1px);}
+  .btn.isOn{border-color: rgba(247,214,74,.45); background: rgba(247,214,74,.10); color: rgba(247,214,74,.98);}
+
+  .pill{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 14px;
+    border-radius:999px;
+    background: rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.08);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    backdrop-filter: blur(10px);
+    font-size:12.5px; color: rgba(233,238,248,.78);
+    user-select:none;
+  }
+  .dot{width:7px; height:7px; border-radius:50%; background: var(--accent); box-shadow: 0 0 16px rgba(247,214,74,.9);}
+  .card{
+    position: relative;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,.08);
+    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.02));
+    box-shadow: 0 28px 70px rgba(0,0,0,.55);
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";
+    position:absolute; inset:0;
+    background:
+      radial-gradient(800px 500px at 30% 70%, rgba(66,132,255,.18), transparent 60%),
+      radial-gradient(700px 450px at 80% 80%, rgba(255,164,72,.12), transparent 60%);
+    opacity:.6;
+    pointer-events:none;
+  }
+  .cardInner{position:relative; padding:18px 18px 12px;}
+  h1{margin:0; font-size: 26px; letter-spacing:.2px;}
+  .subtitle{margin-top:6px; color: rgba(233,238,248,.65); font-size: 13px;}
+
+  .svgWrap{position:relative; padding: 4px 10px 18px; overflow:auto;}
+  svg{width:1700px; height:780px; display:block; max-width:none;}
+
+  .phaseLabel{
+    font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.35);
+  }
+  .phaseLabel.active{
+    fill: rgba(247,214,74,.96);
+  }
+  .phaseBg{
+    fill: rgba(255,255,255,.03);
+    stroke: rgba(255,255,255,.06);
+  }
+  .phaseBg.active{
+    fill: rgba(247,214,74,.14);
+    stroke: rgba(247,214,74,.38);
+  }
+
+  .rowLabel{
+    font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+    fill: rgba(233,238,248,.40);
+  }
+
+  .node-title{font-size:14px; font-weight:750; fill: var(--text);}
+  .node-sub{font-size:11px; fill: rgba(233,238,248,.55);}
+  .node-rect{
+    fill: var(--card);
+    stroke: rgba(255,255,255,.12);
+    stroke-width: 1.2;
+    rx: 14; ry: 14;
+    filter: url(#softGlow);
+  }
+  .node-rect.active{
+    stroke: rgba(247,214,74,.55);
+    filter: url(#activeGlow);
+  }
+  .connector{
+    fill:none;
+    stroke: rgba(233,238,248,.22);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+  }
+  .connector.active{ stroke: rgba(247,214,74,.52); }
+  .arrowHead{fill: rgba(233,238,248,.22);}
+
+  .popup{
+    position:absolute;
+    min-width: 260px;
+    max-width: 340px;
+    background: rgba(6,8,12,.82);
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 14px;
+    padding: 12px 12px 10px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.65);
+    backdrop-filter: blur(10px);
+    transform: translate(-50%, -110%);
+    opacity:0; pointer-events:none;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .popup.show{opacity:1; transform: translate(-50%, -118%);}
+  .popup h3{margin:0 0 8px; font-size: 14px;}
+  .check{display:flex; align-items:flex-start; gap:10px; margin:7px 0; color: rgba(233,238,248,.82); font-size:12.5px;}
+  .check .ic{
+    width:16px; height:16px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.18);
+    display:grid; place-items:center;
+    color: var(--ok);
+    flex:0 0 auto;
+  }
+  .check .ic svg{width:12px;height:12px}
+  .foot{margin-top:10px; font-size:11px; color: rgba(233,238,248,.45)}
+
+  .node-rect.completed{
+    stroke: rgba(34,197,94,.85);
+    filter: drop-shadow(0 0 10px rgba(34,197,94,.22));
+  }
+
+  .check.hidden{ opacity:0; transform: translateY(2px); max-height:0; margin-top:0; padding-top:0; padding-bottom:0; overflow:hidden; }
+  .check{ transition: opacity .22s ease, transform .22s ease, max-height .22s ease; max-height:48px; }
+  .check.pulse{ filter: drop-shadow(0 0 10px rgba(250,204,21,.25)); }
+  .check .txt{ opacity:.92; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    
+    <div class="topbar">
+      <div class="pill"><span class="dot"></span> Auto-run • Yellow dot follows the Demand process</div>
+      <div class="controls" role="group" aria-label="Flow controls">
+        <button id="btnAuto" class="btn" type="button" title="Auto-run from start">Auto-run</button>
+        <button id="btnPlay" class="btn" type="button" title="Play / Resume">Play</button>
+        <button id="btnPause" class="btn" type="button" title="Pause">Pause</button>
+        <button id="btnRestart" class="btn" type="button" title="Restart from beginning">Restart</button>
+      </div>
+    </div>
+
+
+    <div class="card">
+      <div class="cardInner">
+        <h1>Demand Workflow</h1>
+        <div class="subtitle">New Request → Approval → Analysis → Implement → Closed</div>
+      </div>
+
+      <div class="svgWrap" id="stage">
+        <svg id="wf" viewBox="0 0 1700 780" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Demand workflow diagram">
+          <defs>
+            <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="activeGlow" x="-40%" y="-40%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="8" result="b"/>
+              <feColorMatrix in="b" type="matrix" values="
+                1 0 0 0 0
+                0 1 0 0 0
+                0 0 1 0 0
+                0 0 0 0.75 0" result="c"/>
+              <feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" class="arrowHead"/>
+            </marker>
+          </defs>
+
+          <!-- Phase bar -->
+          <g id="phaseBar">
+            <rect id="bg_new" class="phaseBg" x="140" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_app" class="phaseBg" x="480" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_ana" class="phaseBg" x="820" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_imp" class="phaseBg" x="1160" y="42" width="270" height="38" rx="12" ry="12"/>
+            <rect id="bg_cls" class="phaseBg" x="1490" y="42" width="190" height="38" rx="12" ry="12"/>
+
+            <text id="ph_new" text-anchor="middle" x="275" y="68" class="phaseLabel">New Request</text>
+            <text id="ph_app" text-anchor="middle" x="615" y="68" class="phaseLabel">Approval</text>
+            <text id="ph_ana" text-anchor="middle" x="955" y="68" class="phaseLabel">Analysis</text>
+            <text id="ph_imp" text-anchor="middle" x="1295" y="68" class="phaseLabel">Implement</text>
+            <text id="ph_cls" text-anchor="middle" x="1585" y="68" class="phaseLabel">Closed</text>
+          </g>
+
+          <!-- row separators -->
+          <line x1="110" y1="240" x2="1660" y2="240" stroke="rgba(255,255,255,.06)"/>
+          <line x1="110" y1="600" x2="1660" y2="600" stroke="rgba(255,255,255,.06)"/>
+
+          <!-- row labels -->
+          <g>
+            <text x="60" y="175" class="rowLabel" transform="rotate(-90 60 175)">Objective</text>
+            <text x="60" y="420" class="rowLabel" transform="rotate(-90 60 420)">Activities</text>
+            <text x="60" y="700" class="rowLabel" transform="rotate(-90 60 700)">Status</text>
+          </g>
+
+          <g id="edges"></g>
+          <g id="nodes"></g>
+
+          <circle id="runner" r="7" fill="var(--accent)" opacity="0.98" filter="url(#activeGlow)"></circle>
+        </svg>
+
+        <div id="popup" class="popup" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const NODES = [
+    // Objective
+    { id:'obj_new', x:140,  y:120, w:270, h:70, title:'Create new Demand', sub:'ServiceNow (Business requirement)',
+      checks:['Demand created in ServiceNow','Mandatory fields completed','Ticket ID generated'] },
+    { id:'obj_app', x:480,  y:120, w:270, h:70, title:'Approve Demand', sub:'Governance decision',
+      checks:['Approver identified','Decision captured (approve/reject)','Comments recorded'] },
+    { id:'obj_ana', x:820,  y:120, w:270, h:70, title:'Create User Stories', sub:'Requirements → Stories',
+      checks:['Scope agreed','Acceptance criteria defined','Stories ready for build'] },
+    { id:'obj_imp', x:1160, y:120, w:270, h:70, title:'Develop & Test', sub:'Build → QA → UAT',
+      checks:['Code built','Tested','UAT sign-off and release done'] },
+    { id:'obj_cls', x:1490, y:120, w:190, h:70, title:'Close Demand', sub:'Completed',
+      checks:['Release date updated','Stakeholders informed','Demand closed'] },
+
+    // Activities
+    { id:'d_create',  x:140,  y:300, w:270, h:64, title:'Create new Demand', sub:'Submit',
+      checks:['Ticket raised','Mandatory fields validated','Routed to correct queue'] },
+    { id:'d_assess',  x:140,  y:390, w:270, h:64, title:'Assess the Demand', sub:'Screening',
+      checks:['Duplicate check','Owner/team assigned','Initial impact captured'] },
+    { id:'d_submit',  x:140,  y:480, w:270, h:64, title:'Submit for Approval', sub:'Approval queue',
+      checks:['Approver notified','Impact summary attached','Target window proposed'] },
+
+    { id:'d_prioritize', x:480, y:300, w:270, h:64, title:'Prioritize Demands', sub:'Product backlog',
+      checks:['Priority set (P1–P4)','Backlog grooming done'] },
+    { id:'d_approve',    x:480, y:390, w:270, h:64, title:'Approve Demand', sub:'Approved?',
+      checks:['Approval recorded','Constraints captured','Move to analysis'] },
+
+    { id:'d_req', x:820, y:300, w:270, h:60, title:'Requirement analysis', sub:'Scope • Impact',
+      checks:['Scope defined','Impact assessed','Dependencies listed'] },
+    { id:'d_brd', x:820, y:380, w:270, h:60, title:'Prepare BRD', sub:'Document • Review',
+      checks:['BRD drafted','Reviewed with stakeholders'] },
+    { id:'d_sol', x:820, y:460, w:270, h:60, title:'Solution design', sub:'Design plan',
+      checks:['High-level design','Architecture review if needed'] },
+    { id:'d_us',  x:820, y:540, w:270, h:60, title:'Create User Stories', sub:'Azure DevOps',
+      checks:['AC added','Linked to demand','Assigned to backlog/sprint'] },
+
+    { id:'d_link',   x:1160, y:300, w:270, h:60, title:'Link User Stories', sub:'Traceability',
+      checks:['Demand ↔ story link','Epic/feature link'] },
+    { id:'d_dev',    x:1160, y:380, w:270, h:60, title:'Develop the code', sub:'Build',
+      checks:['Branch created','Build passes','Unit tests green'] },
+    { id:'d_test',   x:1160, y:460, w:270, h:60, title:'Test', sub:'QA',
+      checks:['Test plan executed','Defects triaged','Regression done'] },
+    { id:'d_uatrel', x:1160, y:540, w:270, h:60, title:'UAT & Release', sub:'Sign-off • Ship',
+      checks:['UAT sign-off received','Release completed'] },
+
+    { id:'d_update', x:1490, y:300, w:190, h:60, title:'Update Release Date', sub:'Notify stakeholders',
+      checks:['Release date updated','Stakeholders notified'] },
+    { id:'d_close',  x:1490, y:380, w:190, h:60, title:'Close the Demand', sub:'Demand closed',
+      checks:['Docs updated','Closure communicated'] },
+
+    // Status (kept, no connectors)
+    { id:'s_new', x:140,  y:650, w:270, h:70, title:'Submitted / Screening', sub:'ServiceNow',
+      checks:['Submitted','Screened'] },
+    { id:'s_app', x:480,  y:650, w:270, h:70, title:'Approval / Backlog', sub:'ServiceNow',
+      checks:['Approved','In product backlog'] },
+    { id:'s_ana', x:820,  y:650, w:270, h:70, title:'Requirements Analysis', sub:'ServiceNow',
+      checks:['Requirements analyzed'] },
+    { id:'s_imp', x:1160, y:650, w:270, h:70, title:'Implementation', sub:'ServiceNow',
+      checks:['In development/testing'] },
+    { id:'s_cls', x:1490, y:650, w:190, h:70, title:'Completed', sub:'ServiceNow',
+      checks:['Completed'] },
+  ];
+
+  const EDGES = [
+    ['obj_new','obj_app'], ['obj_app','obj_ana'], ['obj_ana','obj_imp'], ['obj_imp','obj_cls'],
+    ['d_create','d_assess'], ['d_assess','d_submit'], ['d_submit','d_prioritize'], ['d_prioritize','d_approve'],
+    ['d_approve','d_req'], ['d_req','d_brd'], ['d_brd','d_sol'], ['d_sol','d_us'],
+    ['d_us','d_link'], ['d_link','d_dev'], ['d_dev','d_test'], ['d_test','d_uatrel'],
+    ['d_uatrel','d_update'], ['d_update','d_close']
+  ];
+
+  const RUN = ['d_create','d_assess','d_submit','d_prioritize','d_approve','d_req','d_brd','d_sol','d_us','d_link','d_dev','d_test','d_uatrel','d_update','d_close'];
+
+  const svg = document.getElementById('wf');
+  const gNodes = document.getElementById('nodes');
+  const gEdges = document.getElementById('edges');
+  const runner = document.getElementById('runner');
+  const popup  = document.getElementById('popup');
+  const stage  = document.getElementById('stage');
+
+  const byId = Object.fromEntries(NODES.map(n => [n.id,n]));
+  const nodeEls = new Map();
+  const completed = new Set();
+  const edgeEls = [];
+
+  const PHASES = [
+    { minX:0,    maxX:445,  bg:'bg_new', label:'ph_new' },
+    { minX:445,  maxX:785,  bg:'bg_app', label:'ph_app' },
+    { minX:785,  maxX:1125, bg:'bg_ana', label:'ph_ana' },
+    { minX:1125, maxX:1440, bg:'bg_imp', label:'ph_imp' },
+    { minX:1440, maxX:1700, bg:'bg_cls', label:'ph_cls' },
+  ];
+  const phaseEls = PHASES.map(p => ({...p, bgEl:document.getElementById(p.bg), labelEl:document.getElementById(p.label)}));
+
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  // --- Playback controller (Play/Pause/Auto-run/Restart) ---
+  const ctrl = {
+    isPaused: false,
+    isRunning: false,
+    wantAuto: true,
+    cancelToken: 0, // increments to cancel loops
+    currentStep: 0,
+    inMotion: false,
+  };
+
+  function waitUntilUnpaused(){
+    return new Promise(resolve => {
+      const tick = () => {
+        if (!ctrl.isPaused) return resolve();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+
+  async function pausibleSleep(ms){
+    const start = performance.now();
+    while (performance.now() - start < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+
+  function mk(tag, attrs={}, parent=null){
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  function center(n){ return {x:n.x + n.w/2, y:n.y + n.h/2}; }
+  function outPoint(a,b){
+    const ac=center(a), bc=center(b);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:a.x+a.w, y:ac.y} : {x:a.x, y:ac.y};
+    return dy>=0 ? {x:ac.x, y:a.y+a.h} : {x:ac.x, y:a.y};
+  }
+  function inPoint(a,b){
+    const bc=center(b), ac=center(a);
+    const dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx>=0 ? {x:b.x, y:bc.y} : {x:b.x+b.w, y:bc.y};
+    return dy>=0 ? {x:bc.x, y:b.y} : {x:bc.x, y:b.y+b.h};
+  }
+  function orthoRoundedPath(p1,p2, opts){
+    const r = (opts && opts.r) || 16;
+    const trunkX = (opts && typeof opts.trunkX === 'number') ? opts.trunkX : null;
+
+    if (trunkX !== null){
+      // Route: p1 -> (trunkX, p1.y) -> (trunkX, p2.y) -> p2  (two rounded corners)
+      const xA = trunkX, yA = p1.y;
+      const xB = trunkX, yB = p2.y;
+
+      const dir1 = Math.sign(xA - p1.x) || 1;
+      const dir2 = Math.sign(yB - yA) || 1;
+      const dir3 = Math.sign(p2.x - xB) || 1;
+      const dir4 = Math.sign(yB - yA) || 1;
+
+      const rx1 = Math.min(r, Math.abs(xA - p1.x) * 0.45);
+      const ry1 = Math.min(r, Math.abs(yB - yA) * 0.45);
+      const rx2 = Math.min(r, Math.abs(p2.x - xB) * 0.45);
+      const ry2 = ry1;
+
+      const cc1x = xA - dir1 * rx1;
+      const cc2y = yA + dir2 * ry1;
+      const cc3y = yB - dir4 * ry2;
+      const cc4x = xB + dir3 * rx2;
+
+      return `M ${p1.x} ${p1.y}
+              L ${cc1x} ${yA}
+              Q ${xA} ${yA} ${xA} ${cc2y}
+              L ${xB} ${cc3y}
+              Q ${xB} ${yB} ${cc4x} ${yB}
+              L ${p2.x} ${p2.y}`.replace(/\s+/g,' ');
+    }
+
+    // Fallback legacy mid routing (used for same-column edges)
+    const dx=p2.x-p1.x, dy=p2.y-p1.y;
+    const midX=p1.x+dx*0.55, midY=p1.y+dy*0.55;
+    const horizFirst = Math.abs(dx) >= Math.abs(dy);
+    if (horizFirst){
+      const x1=midX, y1=p1.y, x2=midX, y2=p2.y;
+      const sgnY=(y2-y1)>=0?1:-1, sgnX=(p2.x-x2)>=0?1:-1;
+      const c1=Math.abs(x1-p1.x)<r ? p1.x : x1 - r*Math.sign(x1-p1.x);
+      const c2=Math.abs(y2-y1)<r ? y1 : y1 + r*sgnY;
+      const c3=Math.abs(y2-y1)<r ? y2 : y2 - r*sgnY;
+      const c4=Math.abs(p2.x-x2)<r ? x2 : x2 + r*sgnX;
+      return `M ${p1.x} ${p1.y} L ${c1} ${p1.y} Q ${x1} ${p1.y} ${x1} ${c2} L ${x2} ${c3} Q ${x2} ${y2} ${c4} ${y2} L ${p2.x} ${p2.y}`;
+    } else {
+      const x1=p1.x, y1=midY, x2=p2.x, y2=midY;
+      const sgnX=(x2-x1)>=0?1:-1, sgnY=(p2.y-y2)>=0?1:-1;
+      const c1=Math.abs(y1-p1.y)<r ? p1.y : y1 - r*Math.sign(y1-p1.y);
+      const c2=Math.abs(x2-x1)<r ? x1 : x1 + r*sgnX;
+      const c3=Math.abs(x2-x1)<r ? x2 : x2 - r*sgnX;
+      const c4=Math.abs(p2.y-y2)<r ? y2 : y2 + r*sgnY;
+      return `M ${p1.x} ${p1.y} L ${p1.x} ${c1} Q ${p1.x} ${y1} ${c2} ${y1} L ${c3} ${y2} Q ${x2} ${y2} ${x2} ${c4} L ${p2.x} ${p2.y}`;
+    }
+  }
+
+  // Draw nodes (NO 3-dot badges anymore)
+  for (const n of NODES){
+    const g = mk('g', { 'data-id': n.id }, gNodes);
+    mk('rect', { x:n.x, y:n.y, width:n.w, height:n.h, class:'node-rect' }, g);
+    mk('text', { x:n.x+18, y:n.y+28, class:'node-title' }, g).textContent = n.title;
+    mk('text', { x:n.x+18, y:n.y+48, class:'node-sub' }, g).textContent = n.sub || '';
+    nodeEls.set(n.id, g);
+  }
+
+
+    // --- True multi-lane routing (Use A): lane per SOURCE node for each column transition ---
+  const COLS = [
+    {name:'new', min:0, max:460},
+    {name:'app', min:460, max:800},
+    {name:'ana', min:800, max:1140},
+    {name:'imp', min:1140, max:1480},
+    {name:'cls', min:1480, max:99999},
+  ];
+  function colOf(node){
+    const cx = node.x + node.w/2;
+    const c = COLS.find(x => cx >= x.min && cx < x.max);
+    return c ? c.name : 'unk';
+  }
+  const laneByTransitionAndSource = new Map(); // "fromCol->toCol|fromId" => laneIndex
+  const laneCountByTransition = new Map();     // "fromCol->toCol" => count
+  const LANE_SPACING = 40; // big spacing so trunks never touch
+  function laneIndexFor(fromCol, toCol, fromId){
+    const tKey = `${fromCol}->${toCol}`;
+    const key = `${tKey}|${fromId}`;
+    if (laneByTransitionAndSource.has(key)) return laneByTransitionAndSource.get(key);
+    const n = laneCountByTransition.get(tKey) || 0;
+    laneCountByTransition.set(tKey, n+1);
+    laneByTransitionAndSource.set(key, n);
+    return n;
+  }
+  function laneOffset(idx){
+    if (idx === 0) return 0;
+    const k = Math.ceil(idx/2);
+    const sign = (idx % 2 === 1) ? 1 : -1;
+    return sign * k * LANE_SPACING;
+  }
+
+// Draw edges
+  for (const [aId,bId] of EDGES){
+    const a = byId[aId], b = byId[bId];
+    if (!a || !b) continue;
+
+    const p1 = outPoint(a,b), p2 = inPoint(a,b);
+    const fromCol = colOf(a);
+    const toCol   = colOf(b);
+
+    let d;
+    if (fromCol !== toCol){
+      // Use A: lane chosen by SOURCE node (aId) for each transition
+      const idx = laneIndexFor(fromCol, toCol, aId);
+      const off = laneOffset(idx);
+
+      // Choose a trunkX between the two columns, clamped so it never runs through boxes
+      const minX = Math.min(p1.x, p2.x) + 44;
+      const maxX = Math.max(p1.x, p2.x) - 44;
+      const base = (p1.x + p2.x) / 2;
+      const trunkX = Math.max(minX, Math.min(maxX, base + off));
+
+      d = orthoRoundedPath(p1,p2,{trunkX, r:16});
+    } else {
+      // Same column: keep simple (no trunk)
+      d = orthoRoundedPath(p1,p2,{r:16});
+    }
+
+    const path = mk('path', { d, class:'connector', markerEnd:'url(#arrow)' }, gEdges);
+    path.dataset.from = aId; path.dataset.to = bId;
+    edgeEls.push(path);
+  }
+
+  function clearPhase(){ phaseEls.forEach(p => { p.bgEl?.classList.remove('active'); p.labelEl?.classList.remove('active'); }); }
+  function setPhaseForNode(node){
+    if (!node) return;
+    const cx = node.x + node.w/2;
+    const p = phaseEls.find(ph => cx >= ph.minX && cx < ph.maxX);
+    clearPhase();
+    if (p){ p.bgEl?.classList.add('active'); p.labelEl?.classList.add('active'); }
+  }
+
+  function setPopup(node){
+    if (!node || !node.checks || !node.checks.length) { popup.classList.remove('show'); return; }
+
+    // Build popup with checks hidden initially; we reveal them progressively during the 5s pause
+    const checks = Array.isArray(node.checks) ? node.checks : [];
+    popup.innerHTML =
+      `<h3>${node.title}</h3>` +
+      checks.map((t,i) => `
+        <div class="check hidden" data-idx="${i}">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="txt">${t}</div>
+        </div>`).join('') +
+      `<div class="foot">Checkpoint validation complete → continue</div>`;
+
+    const x = node.x + node.w/2, y = node.y + 8;
+    const pt = svg.createSVGPoint(); pt.x=x; pt.y=y;
+    const sp = pt.matrixTransform(svg.getScreenCTM());
+    const rect = stage.getBoundingClientRect();
+    let left = sp.x - rect.left + 18;
+    let top  = sp.y - rect.top + 16;
+
+    popup.style.left = left + 'px';
+    popup.style.top  = top  + 'px';
+    popup.classList.add('show');
+  }
+
+  function resetPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.add('hidden'));
+  }
+
+  function showPopupCheck(idx){
+    const el = popup.querySelector(`.check[data-idx="${idx}"]`);
+    if (!el) return;
+    el.classList.remove('hidden');
+    // subtle focus pulse
+    el.classList.add('pulse');
+    setTimeout(()=>el.classList.remove('pulse'), 220);
+  }
+
+  function showAllPopupChecks(){
+    popup.querySelectorAll('.check').forEach(el => el.classList.remove('hidden'));
+  }
+
+  function clearActive(){
+    clearPhase();
+    document.querySelectorAll('.node-rect.active').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.connector.active').forEach(el => el.classList.remove('active'));
+  }
+  function activateNode(id){
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (r) r.classList.add('active');
+    // if already completed, keep completed styling
+    if (completed.has(id)){
+      g?.classList.add('completed');
+      r?.classList.add('completed');
+    }
+  }
+  function markCompleted(id){
+    if (!id) return;
+    completed.add(id);
+    const g = nodeEls.get(id);
+    const r = g?.querySelector('rect');
+    if (g) g.classList.add('completed');
+    if (r) r.classList.add('completed');
+    showAllPopupChecks();
+  }
+
+  async function waitMs(ms, localToken){
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      if (ctrl.isPaused) await waitUntilUnpaused();
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+  async function revealChecksDuringPause(id, node, localToken, totalMs=5000){
+    const checks = Array.isArray(node?.checks) ? node.checks : [];
+    const shown = Math.min(checks.length, 6);
+    if (shown <= 0){
+      await waitMs(totalMs, localToken);
+      return;
+    }
+
+    // spread ticks across the pause (tick… tick… tick…)
+    const gap = totalMs / (shown + 1);
+    for (let i=0;i<shown;i++){
+      await waitMs(gap, localToken);
+      showPopupCheck(i);
+    }
+    await waitMs(gap, localToken);
+  }
+
+
+  function activateEdge(aId,bId){
+    const p = edgeEls.find(e => e.dataset.from === aId && e.dataset.to === bId);
+    if (p) p.classList.add('active');
+    return p || null;
+  }
+  async function moveAlong(path, durationMs, localToken){
+    const len = path.getTotalLength();
+    const start = performance.now();
+    const p0 = path.getPointAtLength(0);
+    runner.setAttribute('cx', p0.x); runner.setAttribute('cy', p0.y);
+    return new Promise((resolve, reject) => {
+      function tick(now){
+        if (ctrl.cancelToken !== localToken) return reject(new Error("cancelled"));
+        if (ctrl.isPaused) return requestAnimationFrame(tick);
+        const t = Math.min(1, (now - start) / durationMs);
+        const p = path.getPointAtLength(len * t);
+        runner.setAttribute('cx', p.x); runner.setAttribute('cy', p.y);
+        if (t >= 1) resolve(); else requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  async function run(fromStep=0){
+    const localToken = ++ctrl.cancelToken;
+    ctrl.isRunning = true;
+    ctrl.currentStep = Math.max(0, Math.min(RUN.length-1, fromStep));
+
+    // small settle
+    await sleep(200);
+
+    for (let i = ctrl.currentStep; i < RUN.length; i++){
+      if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+      ctrl.currentStep = i;
+
+      const id = RUN[i], node = byId[id];
+      clearActive();
+      activateNode(id);
+      setPhaseForNode(node);
+      setPopup(node);
+
+      // wait 5 sec, but pause-able
+      while (true){
+        if (ctrl.cancelToken !== localToken) throw new Error("cancelled");
+        if (!ctrl.isPaused) break;
+        await new Promise(r => requestAnimationFrame(r));
+      }
+            // 5 seconds pause with progressive ticks (Visio-like)
+      await revealChecksDuringPause(id, node, localToken, 5000);
+
+      const nextId = RUN[i+1];
+      if (!nextId) break;
+
+      popup.classList.remove('show');
+      // mark current step as completed (show green checks)
+      markCompleted(id);
+      const path = edgeEls.find(p => p.dataset.from === id && p.dataset.to === nextId);
+      if (!path) continue;
+
+      activateEdge(id, nextId);
+      await moveAlong(path, 1700, localToken);
+      await new Promise(r => setTimeout(r, 140));
+    }
+
+    popup.classList.remove('show');
+    clearPhase();
+    ctrl.isRunning = false;
+  }
+
+  
+  // --- UI wiring ---
+  const btnAuto = document.getElementById('btnAuto');
+  const btnPlay = document.getElementById('btnPlay');
+  const btnPause = document.getElementById('btnPause');
+  const btnRestart = document.getElementById('btnRestart');
+
+  function setBtnState(){
+    btnAuto?.classList.toggle('isOn', ctrl.wantAuto);
+    btnPause?.classList.toggle('isOn', ctrl.isPaused);
+  }
+  setBtnState();
+
+  btnAuto?.addEventListener('click', () => {
+    ctrl.wantAuto = true;
+    ctrl.isPaused = false;
+    setBtnState();
+    // restart autorun from beginning
+    ctrl.cancelToken++;
+    run(0).catch(()=>{});
+  });
+
+  btnPlay?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    // resume: if not running, start from current step
+    if (!ctrl.isRunning){
+      run(ctrl.currentStep || 0).catch(()=>{});
+    }
+  });
+
+  btnPause?.addEventListener('click', () => {
+    ctrl.isPaused = true;
+    ctrl.wantAuto = false;
+    setBtnState();
+  });
+
+  btnRestart?.addEventListener('click', () => {
+    ctrl.wantAuto = false;
+    ctrl.isPaused = false;
+    setBtnState();
+    ctrl.cancelToken++;
+    run(0).catch(()=>{});
+  });
+
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => run(0).catch(()=>{}));
+  } else { run(0).catch(()=>{}); }
+})();
+</script>
+</body>
+</html>
